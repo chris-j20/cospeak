@@ -1,0 +1,15 @@
+.venv/
+.cache/
+data/
+models/
+vendor/
+logs/
+native/.build/
+__pycache__/
+.DS_Store
+.playwright-cli/
+.env
+.env.*
+*.sqlite3*
+
+build/

@@ -1,0 +1,22 @@
+{
+  "raven": {
+    "repository": "https://github.com/pkalogiros/pocket-tts-raven",
+    "commit": "983c9095b5ef6dbcb7cd5c57301ffee78633c4df"
+  },
+  "fluid_audio": {
+    "repository": "https://github.com/altic-dev/FluidAudio",
+    "commit": "7d4435502bfbe46c6f31ef2f4dcb12fca7352f34"
+  },
+  "fluid_speech_mini": {
+    "repository": "FluidVoice-Labs/fluid-speech-mini-coreml",
+    "revision": "d81c3160dfe5a5e1f8f7267164a07d30617a3a1a"
+  },
+  "dr_libs": {
+    "repository": "https://github.com/mackron/dr_libs",
+    "commit": "cd99e2cca5ccb48f8d000f1cd844424dcdbbaf59"
+  },
+  "fluid_speech_pro": {
+    "repository": "FluidVoice-Labs/fluid-speech-pro-coreml",
+    "revision": "3b9d38a93d606f84011e5a0a669b7ea146375a22"
+  }
+}

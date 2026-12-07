@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Generate speech and transcribe audio on your Mac.">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/cospeak-32.png">
+  <link rel="apple-touch-icon" href="/static/cospeak-192.png">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/style.css">
+  <title>Cospeak</title>
+</head>
+<body>
+  <main id="workspace" class="workspace">
+    <div class="workspace-grid" id="workspace-grid" data-view="list">
+      <aside class="history" id="recordings-sidebar" aria-label="Recordings">
+        <header class="history-bar">
+          <a class="brand" href="#recent"><img src="/static/cospeak-192.png" width="32" height="32" alt="">Cospeak</a>
+          <nav aria-label="App controls">
+            <button type="button" id="hide-sidebar" class="icon-button sidebar-hide" title="Hide recordings sidebar" aria-label="Hide recordings sidebar" aria-controls="recordings-sidebar" aria-expanded="true"></button>
+            <button type="button" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings" class="icon-button" id="settings-link"></button>
+          </nav>
+        </header>
+        <div class="history-recording">
+          <button type="button" id="new-recording" class="primary button">New recording</button>
+          <ul id="active-recording" class="job-list active-recording" aria-label="Recording in progress" hidden>
+            <li><a id="active-recording-link" class="job-summary" href="#recent" title="Return to recording"
+                aria-labelledby="active-recording-title" aria-describedby="active-recording-status active-recording-time">
+              <span class="job-icon" id="active-recording-icon" aria-hidden="true"></span>
+              <span>
+                <span class="job-title" id="active-recording-title">Live dictation</span>
+                <span class="job-state" id="active-recording-status">Recording</span>
+              </span>
+              <span class="job-meta" id="active-recording-time">0:00</span>
+              <canvas id="active-recording-waveform" aria-hidden="true"></canvas>
+            </a></li>
+          </ul>
+        </div>
+        <div class="history-scroll">
+          <header class="history-head">
+            <div class="history-filters">
+              <details class="popup-menu source-filter">
+                <summary class="button" id="source-summary" aria-label="Filter by source, Web UI" data-active>Web UI</summary>
+                <fieldset class="filter-options">
+                  <legend class="sr-only">Job sources</legend>
+                  <label><input type="checkbox" value="web" data-source checked> Web UI</label>
+                  <label><input type="checkbox" value="api" data-source> API</label>
+                </fieldset>
+              </details>
+              <details class="popup-menu history-filter">
+                <summary class="button" id="history-filter-summary" aria-label="Filters" title="Filters"></summary>
+                <fieldset class="filter-options">
+                  <legend class="sr-only">Job filters</legend>
+                  <label><input type="checkbox" id="archived-filter"> Archived</label>
+                </fieldset>
+              </details>
+            </div>
+            <button type="button" id="engine-state" class="engine-state" aria-haspopup="dialog" aria-controls="settings" hidden></button>
+          </header>
+          <ul id="local-drafts" class="job-list" aria-label="Recordings on this device" hidden></ul>
+          <p id="history-empty" class="empty" role="status">Loading jobs…</p>
+          <ul id="jobs" class="job-list" aria-label="Jobs"></ul>
+          <button type="button" class="button load-more" id="more-jobs" hidden>Load older jobs</button>
+        </div>
+      </aside>
+      <div class="pane-resize sidebar-resize" data-pane-resize="sidebar" role="separator" aria-orientation="vertical"
+        aria-label="Resize recordings sidebar" aria-controls="recordings-sidebar" tabindex="0"></div>
+      <button type="button" id="show-sidebar" class="button sidebar-show" title="Show recordings sidebar" aria-label="Show recordings sidebar" aria-controls="recordings-sidebar" aria-expanded="false"></button>
+
+      <section class="workspace-detail" id="workspace-detail" aria-label="Job details">
+        <div class="detail-content">
+          <div id="desktop-recording">
+            <div id="recording-editor">
+              <section id="draft-panel" aria-labelledby="workspace-title">
+                <h1 id="workspace-title" tabindex="-1">New recording</h1>
+                <form id="composer" class="composer">
+                  <div class="composer-head">
+                    <div class="segmented" aria-label="Input mode">
+                      <button type="button" data-mode="speech" aria-pressed="false">Text to speech</button>
+                      <button type="button" data-mode="transcribe" aria-pressed="false">Transcribe</button>
+                      <button type="button" data-mode="live" aria-pressed="true">Live dictation</button>
+                    </div>
+                  </div>
+                  <div id="speech-input" class="compose-area" hidden>
+                    <label for="script" class="sr-only">Text to speak</label>
+                    <textarea id="script" maxlength="100000" placeholder="Type or paste something to speak…"></textarea>
+                  </div>
+                  <div id="transcribe-input" class="compose-area" hidden>
+                    <div id="drop-zone" class="drop-zone">
+                      <button type="button" id="choose-file" class="upload-target"><strong id="file-title">Choose an audio or video file</strong><span id="file-hint">Drop a file here or browse</span></button>
+                      <button type="button" id="clear-file" class="text-button" hidden>Remove file</button>
+                      <input id="media-file" type="file" accept="audio/*,video/*,.wav,.m4a,.caf,.aiff,.flac,.ogg,.opus,.mkv" hidden>
+                    </div>
+                  </div>
+                  <div id="live-input" class="compose-area">
+                    <div class="live-input">Record from your microphone and see the transcript as you speak.</div>
+                  </div>
+                  <div class="composer-foot">
+                    <div class="select-group" id="voice-choice" hidden>
+                      <label for="voice-select">Voice</label>
+                      <select id="voice-select"></select>
+                    </div>
+                    <div class="select-group" id="model-choice">
+                      <label for="model-select">Model</label>
+                      <select id="model-select"></select>
+                    </div>
+                    <button class="primary button" type="submit" id="submit-job" disabled>Start</button>
+                  </div>
+                </form>
+                <p class="feedback" id="work-note" role="status"></p>
+              </section>
+
+              <section id="capture-panel" aria-labelledby="capture-title" hidden>
+                <header class="detail-heading">
+                  <div class="heading-row">
+                    <div class="recording-title-row">
+                      <h1 id="capture-title" tabindex="-1">Live dictation</h1>
+                      <button type="button" class="title-edit button" data-rename-recording="draft" aria-label="Edit title" title="Edit title"></button>
+                    </div>
+                    <output id="capture-time" aria-label="Recording duration" aria-live="off">0:00</output>
+                  </div>
+                  <p class="job-meta" id="capture-model"></p>
+                </header>
+                <section class="capture-monitor" aria-label="Microphone monitor">
+                  <div class="section-head">
+                    <h2>Microphone level</h2>
+                    <output id="mic-level" aria-live="off">— dBFS</output>
+                  </div>
+                  <canvas id="mic-waveform" role="img" aria-label="Microphone level over the past five seconds"></canvas>
+                  <div class="capture-axis" aria-hidden="true"><span>−5 s</span><span>Now</span></div>
+                  <div class="capture-actions">
+                    <p id="capture-status" role="status" class="feedback">Connecting to microphone…</p>
+                    <div class="capture-buttons">
+                      <button type="button" class="button" id="capture-pause" disabled>Pause</button>
+                      <button type="button" class="primary button" id="capture-button" disabled>Stop</button>
+                    </div>
+                  </div>
+                  <div id="local-actions" class="local-actions" hidden>
+                    <details class="popup-menu download-menu">
+                      <summary class="button">Download</summary>
+                      <div class="popup-options"><button type="button" id="download-draft">Audio (WAV)</button></div>
+                    </details>
+                    <button type="button" class="text-button" id="discard-draft">Discard recording</button>
+                  </div>
+                </section>
+                <section id="capture-views" class="recording-views capture-transcript" data-tab="transcript" aria-label="Recording transcript and notes">
+                  <div class="recording-toolbar">
+                    <div class="segmented recording-tabs" aria-label="Recording view">
+                      <button type="button" data-recording-tab="transcript" aria-pressed="true">Transcript</button>
+                      <button type="button" data-recording-tab="notes" aria-pressed="false">Notes</button>
+                    </div>
+                    <button type="button" class="button notes-pane-toggle" aria-controls="capture-notes-pane" aria-expanded="true">Notes</button>
+                  </div>
+                  <div class="recording-panes">
+                    <div class="recording-pane recording-transcript">
+                      <h2 class="pane-title">Transcript</h2>
+                      <div id="prior-transcript" hidden></div>
+                      <div id="capture-continuation" hidden></div>
+                      <div class="transcript" id="live-copy" aria-live="off">Waiting for speech…</div>
+                    </div>
+                    <div class="pane-resize notes-resize" data-pane-resize="notes" role="separator" aria-orientation="vertical"
+                      aria-label="Resize Notes pane" aria-controls="capture-notes-pane" tabindex="0"></div>
+                    <div class="recording-pane recording-notes" id="capture-notes-pane">
+                      <h2 class="pane-title">Notes</h2>
+                      <label>
+                        <span class="sr-only">Recording notes</span>
+                        <textarea class="notes-editor" id="capture-notes" maxlength="100000" placeholder="Write notes while the recording continues…"></textarea>
+                      </label>
+                    </div>
+                  </div>
+                </section>
+              </section>
+            </div>
+          </div>
+
+          <article id="job-detail" aria-labelledby="job-title" hidden>
+            <div class="job-bar" id="job-bar">
+              <a class="job-back" id="job-back" href="#recent" aria-label="Back"><span aria-hidden="true">Back</span></a>
+              <button type="button" class="job-compact-title" id="job-compact-title" aria-label="Back to top" title="Back to top"></button>
+            </div>
+            <header class="detail-heading" id="job-heading">
+              <div class="heading-row">
+                <div class="recording-title-row">
+                  <h1 id="job-title" tabindex="-1">Loading job…</h1>
+                  <button type="button" class="title-edit button" data-rename-recording="job" aria-label="Edit title" title="Edit title" hidden></button>
+                </div>
+                <span class="job-state" id="job-status" role="status"></span>
+              </div>
+              <p id="job-meta" class="job-meta"></p>
+            </header>
+            <div id="job-audio"></div>
+            <div class="job-body" id="job-body" hidden>
+              <div class="job-actions" id="job-actions"></div>
+              <p class="feedback" id="job-error" data-error hidden></p>
+              <section class="recording-views" id="job-views" aria-label="Transcript and notes" hidden>
+                <div class="recording-toolbar">
+                  <div class="segmented recording-tabs" aria-label="Recording view">
+                    <button type="button" data-recording-tab="transcript">Transcript</button>
+                    <button type="button" data-recording-tab="timestamps">Timestamps</button>
+                    <button type="button" data-recording-tab="notes">Notes</button>
+                  </div>
+                  <button type="button" class="button notes-pane-toggle" aria-controls="job-notes-pane" aria-expanded="true">Notes</button>
+                </div>
+                <div class="recording-panes">
+                  <section class="recording-pane recording-transcript" id="job-transcript"></section>
+                  <section class="recording-pane recording-timestamps" id="job-timestamps"></section>
+                  <div class="pane-resize notes-resize" data-pane-resize="notes" role="separator" aria-orientation="vertical"
+                    aria-label="Resize Notes pane" aria-controls="job-notes-pane" tabindex="0"></div>
+                  <section class="recording-pane recording-notes" id="job-notes-pane">
+                    <header class="transcript-header" id="job-notes-header"></header>
+                    <textarea class="notes-editor" id="job-notes" aria-label="Notes" maxlength="100000" placeholder="Write your notes…"></textarea>
+                    <p class="feedback" id="job-notes-status" role="status"></p>
+                  </section>
+                </div>
+              </section>
+              <div id="job-source-text" hidden></div>
+            </div>
+            <p class="feedback" id="job-note" role="status"></p>
+          </article>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="recording-sheet" class="recording-sheet" aria-label="Recording">
+    <div class="sheet-header">
+      <div id="sheet-grabber" class="sheet-grabber" aria-hidden="true"></div>
+      <form method="dialog">
+        <button type="submit" id="close-recording" class="button icon-button" aria-label="Close recording panel" title="Close recording panel" autofocus></button>
+      </form>
+    </div>
+    <div id="sheet-recording" class="sheet-content"></div>
+  </dialog>
+
+  <dialog id="rename-recording" class="rename-dialog" aria-labelledby="rename-heading">
+    <form id="rename-form">
+      <h2 id="rename-heading">Recording title</h2>
+      <input type="text" name="title" aria-label="Title" placeholder="Live dictation" maxlength="120" autocomplete="off" autofocus>
+      <p id="rename-note" class="feedback" role="status"></p>
+      <div class="rename-actions">
+        <button type="button" id="cancel-rename" class="button">Cancel</button>
+        <button type="submit" class="primary button">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings" class="settings-dialog" aria-labelledby="settings-title">
+    <header class="settings-header">
+      <div class="heading-row">
+        <h1 id="settings-title">Settings</h1>
+        <form method="dialog">
+          <button type="submit" id="close-settings" class="button icon-button" aria-label="Close settings" title="Close settings" autofocus></button>
+        </form>
+      </div>
+      <nav aria-label="Settings sections" class="section-nav">
+        <button type="button" data-settings-tab="models" aria-pressed="true">Models</button>
+        <button type="button" data-settings-tab="appearance" aria-pressed="false">Appearance</button>
+        <button type="button" data-settings-tab="voices" aria-pressed="false">Voices</button>
+        <button type="button" data-settings-tab="api" aria-pressed="false">API</button>
+      </nav>
+    </header>
+    <div class="settings-content">
+      <section id="models-panel" class="settings-panel" aria-labelledby="models-title">
+        <h2 id="models-title">Speech models</h2>
+        <p class="muted">Download the models you want to use. They run on the Mac hosting Cospeak.</p>
+        <div id="models-list" class="settings-list"></div>
+        <p class="feedback" id="model-note" role="status"></p>
+      </section>
+      <section id="appearance-panel" class="settings-panel" aria-labelledby="appearance-title" hidden>
+        <h2 id="appearance-title">Appearance</h2>
+        <div class="appearance-row">
+          <div><label for="scheme">Color scheme</label><p>Follow your device or choose an appearance.</p></div>
+          <select id="scheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </div>
+        <div class="appearance-row">
+          <div id="tint-label">Primary tint</div>
+          <div id="tints" class="tint-controls" role="group" aria-labelledby="tint-label"></div>
+        </div>
+      </section>
+      <section id="voices" class="settings-panel" aria-labelledby="voices-title" hidden>
+        <header><h2 id="voices-title">Voices</h2><button type="button" id="toggle-voice-form" class="primary button" aria-expanded="false" aria-controls="voice-form">Add a voice</button></header>
+        <form id="voice-form" class="voice-form" hidden>
+          <label>Voice name <input name="name" type="text" required maxlength="80" autocomplete="off"></label>
+          <label>Audio sample <input name="file" type="file" accept="audio/*,video/*,.m4a,.caf,.aiff,.flac,.ogg,.opus" required></label>
+          <p class="muted">Choose 6–15 seconds of clear speech from one person.</p>
+          <div class="voice-range">
+            <label>Start (seconds) <input name="start" type="number" min="0" step="0.1" value="0" required></label>
+            <label>Length (seconds) <input name="duration" type="number" min="3" max="30" step="0.1" value="12" required></label>
+          </div>
+          <label class="checkbox"><input type="checkbox" name="consent" value="true" required> I have permission to use this voice.</label>
+          <button class="primary button" type="submit">Save voice</button>
+        </form>
+        <p class="feedback" id="voice-note" role="status"></p>
+        <div id="voice-list" class="settings-list"></div>
+      </section>
+
+      <section id="api" class="settings-panel" aria-labelledby="api-title" hidden>
+        <header><h2 id="api-title">API</h2><a class="button" href="/docs" target="_blank" rel="noopener">OpenAPI reference ↗</a></header>
+        <p class="muted">Post text or audio from a script. Select API in the job filter to see these jobs.</p>
+        <section class="api-example">
+          <div class="section-head"><h2>Generate speech</h2><button class="button" type="button" data-copy="api-speech">Copy</button></div>
+          <pre id="api-speech"></pre>
+        </section>
+        <section class="api-example">
+          <div class="section-head"><h2>Transcribe a file</h2><button class="button" type="button" data-copy="api-transcribe">Copy</button></div>
+          <pre id="api-transcribe"></pre>
+          <p>Poll <code>GET /v1/transcription-jobs/{id}</code> for the transcript and timestamps.</p>
+        </section>
+        <p class="feedback" id="api-note" role="status"></p>
+      </section>
+    </div>
+  </dialog>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
